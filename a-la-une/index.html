@@ -20,48 +20,47 @@
     $(document).ready(function(){
       var papers = ["l-equipe", "le-parisien", "liberation", "le-figaro", "le-monde", "les-echos"];
       var $carousel = $(".owl-carousel");
-      var displayedIndices = [];
+      var total = papers.length;
+      var count = 0;
+      var validImages = [];
 
       $carousel.empty();
 
-      function addImage(url, index) {
-        var item = $('<div><img/></div>');
-        item.find("img").attr("src", url);
+      function next() {
+        count++;
+        if (count === total) {
+          for (var i = 0; i < total; i++) {
+            if (validImages[i]) {
+              $carousel.append('<div><img src="' + validImages[i] + '"/></div>');
+            }
+          }
 
-        if (!$carousel.data("owl.carousel")) {
-          $carousel.append(item);
-          $carousel.owlCarousel({
-            items:1,
-            loop:true,
-            dots:true,
-            touchDrag:true,
-            pullDrag:true
-          });
-          enableTapZoom();
-          displayedIndices.push(index);
-          return;
+          if ($carousel.children().length > 0) {
+            $carousel.owlCarousel({
+              items:1,
+              loop:true,
+              dots:true,
+              touchDrag:true,
+              pullDrag:true
+            });
+            enableTapZoom();
+          }
         }
-
-        var position = 0;
-        while (position < displayedIndices.length && displayedIndices[position] < index) {
-          position++;
-        }
-        displayedIndices.splice(position, 0, index);
-        $carousel.trigger("add.owl.carousel", [item, position]);
-        $carousel.trigger("refresh.owl.carousel");
       }
 
       function markFailed(index, reason) {
         if (reason) {
           console.log(reason);
         }
-        // A failed paper should not block the images that are ready.
+        validImages[index] = null;
+        next();
       }
 
       function testImageUrl(url, index) {
         var img = new Image();
         img.onload = function() {
-          addImage(url, index);
+          validImages[index] = url;
+          next();
         };
         img.onerror = function() {
           markFailed(index, "Image invalide: " + url);
