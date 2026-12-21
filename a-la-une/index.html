@@ -20,47 +20,48 @@
     $(document).ready(function(){
       var papers = ["l-equipe", "le-parisien", "liberation", "le-figaro", "le-monde", "les-echos"];
       var $carousel = $(".owl-carousel");
-      var total = papers.length;
-      var count = 0;
-      var validImages = [];
+      var displayedIndices = [];
 
       $carousel.empty();
 
-      function next() {
-        count++;
-        if (count === total) {
-          for (var i = 0; i < total; i++) {
-            if (validImages[i]) {
-              $carousel.append('<div><img src="' + validImages[i] + '"/></div>');
-            }
-          }
+      function addImage(url, index) {
+        var item = $('<div><img/></div>');
+        item.find("img").attr("src", url);
 
-          if ($carousel.children().length > 0) {
-            $carousel.owlCarousel({
-              items:1,
-              loop:true,
-              dots:true,
-              touchDrag:true,
-              pullDrag:true
-            });
-            enableTapZoom();
-          }
+        if (!$carousel.data("owl.carousel")) {
+          $carousel.append(item);
+          $carousel.owlCarousel({
+            items:1,
+            loop:true,
+            dots:true,
+            touchDrag:true,
+            pullDrag:true
+          });
+          enableTapZoom();
+          displayedIndices.push(index);
+          return;
         }
+
+        var position = 0;
+        while (position < displayedIndices.length && displayedIndices[position] < index) {
+          position++;
+        }
+        displayedIndices.splice(position, 0, index);
+        $carousel.trigger("add.owl.carousel", [item, position]);
+        $carousel.trigger("refresh.owl.carousel");
       }
 
       function markFailed(index, reason) {
         if (reason) {
           console.log(reason);
         }
-        validImages[index] = null;
-        next();
+        // A failed paper should not block the images that are ready.
       }
 
       function testImageUrl(url, index) {
         var img = new Image();
         img.onload = function() {
-          validImages[index] = url;
-          next();
+          addImage(url, index);
         };
         img.onerror = function() {
           markFailed(index, "Image invalide: " + url);
@@ -140,8 +141,8 @@
           } else {
             markFailed(index, "Impossible d'extraire l'image pour: " + pageUrl);
           }
-        }).fail(function() {
-          markFailed(index, "Impossible de recuperer la page FrontPages: " + pageUrl);
+        }).fail(function(xhr, status, error) {
+          markFailed(index, "Impossible de recuperer la page FrontPages: " + pageUrl + " (" + (error || status || "erreur inconnue") + ")");
         });
       }
 
@@ -227,9 +228,7 @@
         var currentTx = 0;
         var currentTy = 0;
 
-        var imgs = $carousel.find(".owl-item img");
-
-        imgs.on("touchstart", function(e) {
+        $carousel.on("touchstart", ".owl-item img", function(e) {
           var oe = e.originalEvent;
           var $img = $(this);
 
@@ -256,7 +255,7 @@
           touchStartY = oe.touches[0].clientY;
         });
 
-        imgs.on("touchmove", function(e) {
+        $carousel.on("touchmove", ".owl-item img", function(e) {
           var oe = e.originalEvent;
           var $img = $(this);
           var isNativeZoom = window.visualViewport && window.visualViewport.scale > 1.01;
@@ -288,7 +287,7 @@
           }
         });
 
-        imgs.on("touchend", function(e) {
+        $carousel.on("touchend", ".owl-item img", function(e) {
           var oe = e.originalEvent;
           var $img = $(this);
           var isNativeZoom = window.visualViewport && window.visualViewport.scale > 1.01;
@@ -324,7 +323,7 @@
           lastTapY = touch.clientY;
         });
 
-        imgs.on("dblclick", function(e) {
+        $carousel.on("dblclick", ".owl-item img", function(e) {
           toggleImageZoom(this, e.clientX, e.clientY);
           if ($carousel.hasClass("is-zoomed")) {
             e.stopPropagation();
@@ -337,7 +336,7 @@
         });
       }
 
-      for (var i = 0; i < total; i++) {
+      for (var i = 0; i < papers.length; i++) {
         resolveFrontPageImage(papers[i], i);
       }
     });
