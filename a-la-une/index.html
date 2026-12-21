@@ -88,17 +88,23 @@
       }
 
       function extractFrontPagesImageUrl(html) {
-        var atobMatch = html.match(/atob\(['\"]([^'\"]+)['\"]\)/);
-        if (atobMatch && atobMatch[1]) {
-          var decoded = decodeAtobPath(atobMatch[1]);
-          if (decoded) {
+        var atobPattern = /atob\(['\"]([^'\"]+)['\"]\)/g;
+        var match;
+        while ((match = atobPattern.exec(html)) !== null) {
+          var decoded = decodeAtobPath(match[1]);
+          if (decoded && /\.webp(?:[?#]|$)/i.test(decoded)) {
             return decoded;
           }
         }
 
-        var ogMatch = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i);
-        if (ogMatch && ogMatch[1]) {
-          return ogMatch[1].trim();
+        // Jina may return HTML with attributes in either order; parse it as HTML.
+        var doc = new DOMParser().parseFromString(html, "text/html");
+        var meta = doc.querySelector('meta[property="og:image"], meta[name="twitter:image"]');
+        if (meta && meta.getAttribute("content")) {
+          var ogImageUrl = new URL(meta.getAttribute("content"), "https://www.frontpages.com/").href;
+          if (/\/g\//i.test(ogImageUrl) || /\.webp(?:[?#]|$)/i.test(ogImageUrl)) {
+            return ogImageUrl;
+          }
         }
 
         return null;
@@ -128,14 +134,10 @@
           url: jinaUrl,
           type: "GET",
           dataType: "text",
+          headers: { "X-Respond-With": "html" },
           timeout: 25000
         }).done(function(data) {
-          // Try markdown image extraction first
-          var imageUrl = extractImageFromMarkdown(data);
-          if (!imageUrl) {
-            // Fallback: try HTML og:image extraction
-            imageUrl = extractFrontPagesImageUrl(data);
-          }
+          var imageUrl = extractFrontPagesImageUrl(data) || extractImageFromMarkdown(data);
           if (imageUrl) {
             testImageUrl(imageUrl, index);
           } else {
